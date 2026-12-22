@@ -27,8 +27,65 @@ h1,h2,h3{text-wrap:balance;line-height:1.15;letter-spacing:-.01em}
 .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
+<script>
+/* Intro animation gate: plays once per visit, never with reduced motion */
+(function(){try{
+  var rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var seen=false;try{seen=sessionStorage.getItem('ix-seen')==='1'}catch(e){}
+  if(!rm&&!seen)document.documentElement.classList.add('ix-on');
+}catch(e){}})();
+</script>
+<style>
+html.ix-on,html.ix-on body{overflow:hidden}
+#ix-intro{display:none;position:fixed;inset:0;z-index:9999}
+html.ix-on #ix-intro{display:block;animation:ix-failsafe 0s 14s forwards}
+@keyframes ix-failsafe{to{visibility:hidden;pointer-events:none}}
+#ix-intro.ix-done{display:none}
+.ix-pan{position:absolute;left:0;right:0;height:50vh;background-color:#0a0e14;
+  background-image:linear-gradient(rgba(232,179,57,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(232,179,57,.06) 1px,transparent 1px);
+  background-size:44px 44px;will-change:transform}
+.ix-pan.ix-top{top:0;background-position:0 0}
+.ix-pan.ix-bot{bottom:0;background-position:0 -50vh}
+.ix-vig{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,transparent 30%,rgba(10,14,20,.85) 100%);pointer-events:none}
+#ix-stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;will-change:transform,opacity}
+#ix-mark{width:min(44vmin,300px);height:auto;overflow:visible}
+#ix-mark path,#ix-mark circle,#ix-mark line{fill:none}
+#ix-word{display:flex;gap:.06em;font-family:'Instrument Sans',system-ui,sans-serif;font-weight:700;font-size:clamp(22px,4.6vw,44px);letter-spacing:.2em;min-height:1.2em;white-space:pre;color:#dbe2ec}
+#ix-word span{display:inline-block;color:#dbe2ec}
+#ix-word span.ix-c{color:#e8b339}
+#ix-word span.ix-scr{color:rgba(232,179,57,.55)}
+#ix-tag{font:400 12px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.34em;color:#6b7789;text-transform:uppercase;opacity:0;transform:translateY(6px)}
+#ix-hud{position:absolute;left:50%;bottom:7vh;transform:translateX(-50%);width:min(320px,70vw);font:400 11px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.2em;color:#6b7789;display:flex;flex-direction:column;gap:8px}
+#ix-hud .ix-row{display:flex;justify-content:space-between}
+#ix-bar{height:2px;background:#1e2530;overflow:hidden}
+#ix-bar i{display:block;height:100%;background:#e8b339;transform-origin:left;transform:scaleX(0)}
+#ix-seam{position:absolute;left:0;right:0;top:calc(50% - 1px);height:2px;background:#e8b339;box-shadow:0 0 18px 2px rgba(232,179,57,.7);transform:scaleX(0);opacity:0}
+#ix-skip{position:absolute;right:16px;bottom:16px;font:500 12px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.1em;color:#dbe2ec;background:rgba(17,22,31,.9);border:1px solid #1e2530;border-radius:8px;padding:9px 13px;cursor:pointer}
+#ix-skip:hover,#ix-skip:focus-visible{border-color:#e8b339;color:#e8b339;outline:none}
+</style>
 </head>
 <body>
+<div id="ix-intro" aria-hidden="true">
+  <div class="ix-pan ix-top" id="ix-pt"></div>
+  <div class="ix-pan ix-bot" id="ix-pb"></div>
+  <div class="ix-vig"></div>
+  <div id="ix-stage">
+    <svg id="ix-mark" viewBox="0 0 200 200" role="img" aria-label="Sufi Crypto Labs mark">
+      <circle id="ix-ring" cx="100" cy="100" r="94" stroke="#6b7789" stroke-width="1" stroke-dasharray="2 7" opacity="0"/>
+      <g id="ix-glow">
+        <path id="ix-hex" d="M100 20 L169.28 60 L169.28 140 L100 180 L30.72 140 L30.72 60 Z" pathLength="1" stroke="#e8b339" stroke-width="3" stroke-linejoin="round" stroke-dasharray="1 1" stroke-dashoffset="1"/>
+        <g id="ix-hn"></g>
+        <g id="ix-chain"></g>
+      </g>
+    </svg>
+    <div id="ix-word" aria-hidden="true"></div>
+    <div id="ix-tag">On-chain lending tooling</div>
+  </div>
+  <div id="ix-hud"><div class="ix-row"><span>SYSTEM INIT</span><span id="ix-pct">000%</span></div><div id="ix-bar"><i id="ix-barfill"></i></div></div>
+  <div id="ix-seam"></div>
+  <button id="ix-skip" type="button" aria-label="Skip intro animation">SKIP</button>
+</div>
+
 
 <style>
 .nav{position:sticky;top:0;z-index:20;background:rgba(10,14,20,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
@@ -446,6 +503,118 @@ footer nav{display:flex;gap:16px;flex-wrap:wrap}
     links.forEach(function(a,i){a.classList.toggle('on',i===cur);});
   }
   window.addEventListener('scroll',spy,{passive:true});spy();
+})();
+</script>
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var clamp=function(x){return Math.min(1,Math.max(0,x))};
+  var seg=function(t,a,b){return clamp((t-a)/(b-a))};
+  var eo=function(x){return 1-Math.pow(1-x,3)};
+  var eio=function(x){return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+
+  var skipBtn=$('#ix-skip');
+  var intro=$('#ix-intro'),pt=$('#ix-pt'),pb=$('#ix-pb'),stage=$('#ix-stage'),hud=$('#ix-hud'),seam=$('#ix-seam');
+  var hex=$('#ix-hex'),ring=$('#ix-ring'),glow=$('#ix-glow'),chainG=$('#ix-chain');
+  var word=$('#ix-word'),tag=$('#ix-tag'),pct=$('#ix-pct'),barfill=$('#ix-barfill');
+  var NS='http://www.w3.org/2000/svg';
+  var verts=[[100,20],[169.28,60],[169.28,140],[100,180],[30.72,140],[30.72,60]];
+  var nodes=verts.map(function(v){var c=document.createElementNS(NS,'circle');c.setAttribute('cx',v[0]);c.setAttribute('cy',v[1]);c.setAttribute('r',0);c.setAttribute('fill','#e8b339');$('#ix-hn').appendChild(c);return c});
+
+
+  /* Blockchain S: 11 blocks laid along an S-curve (two arcs), each rotated to the curve and chained by short links */
+  var pts=[],R=26,CT=[100,80],CB=[100,132],rad=Math.PI/180;
+  for(var k=0;k<6;k++){var th=(-30-48*k)*rad;pts.push({x:CT[0]+R*Math.cos(th),y:CT[1]+R*Math.sin(th),rot:Math.atan2(-Math.cos(th),Math.sin(th))/rad})}
+  for(var k2=1;k2<6;k2++){var th2=(-90+48*k2)*rad;pts.push({x:CB[0]+R*Math.cos(th2),y:CB[1]+R*Math.sin(th2),rot:Math.atan2(Math.cos(th2),-Math.sin(th2))/rad})}
+  var blocks=[],links=[],linkLayer=document.createElementNS(NS,'g'),blockLayer=document.createElementNS(NS,'g');
+  chainG.appendChild(linkLayer);chainG.appendChild(blockLayer);
+  pts.forEach(function(pt,i){
+    if(i>0){
+      var pr=pts[i-1],ln=document.createElementNS(NS,'line');
+      ln.setAttribute('x1',pr.x.toFixed(2));ln.setAttribute('y1',pr.y.toFixed(2));ln.setAttribute('x2',pt.x.toFixed(2));ln.setAttribute('y2',pt.y.toFixed(2));
+      ln.setAttribute('stroke','#e8b339');ln.setAttribute('stroke-width','2.5');ln.setAttribute('opacity',0);
+      linkLayer.appendChild(ln);links.push(ln);
+    }
+    var g=document.createElementNS(NS,'g');
+    var r1=document.createElementNS(NS,'rect');
+    r1.setAttribute('x',-7);r1.setAttribute('y',-7);r1.setAttribute('width',14);r1.setAttribute('height',14);r1.setAttribute('rx',3);
+    r1.setAttribute('fill','#0a0e14');r1.setAttribute('stroke','#dbe2ec');r1.setAttribute('stroke-width','2');
+    var r2=document.createElementNS(NS,'rect');
+    r2.setAttribute('x',-3);r2.setAttribute('y',-3);r2.setAttribute('width',6);r2.setAttribute('height',6);r2.setAttribute('rx',1.2);
+    r2.setAttribute('fill','#e8b339');
+    g.appendChild(r1);g.appendChild(r2);blockLayer.appendChild(g);
+    blocks.push({g:g,core:r2,cx:pt.x,cy:pt.y,rot:pt.rot});
+  });
+
+  var TEXT='SUFI CRYPTO LABS',CH='01<>/\\|_#$%&',letters=[];
+  TEXT.split('').forEach(function(ch,i){var sp=document.createElement('span');sp.textContent=ch===' '?'\u00a0':ch;if(i>=5)sp.className='ix-c';word.appendChild(sp);letters.push(sp)});
+
+  var HOLD=2.0,TOTAL=4.5+HOLD,raf=0,t0=0,running=false;
+
+  function render(t){
+    hex.style.strokeDashoffset=1-eio(seg(t,.2,1.3));
+    nodes.forEach(function(n,i){var p=eo(seg(t,.35+i*.12,.65+i*.12));n.setAttribute('r',(4.5*p).toFixed(2))});
+    ring.setAttribute('opacity',(.55*eo(seg(t,.3,1))).toFixed(2));
+    ring.setAttribute('transform','rotate('+(t*14).toFixed(1)+' 100 100)');
+
+    blocks.forEach(function(b,i){
+      var st=1.2+i*.085;
+      var p=eo(seg(t,st,st+.22));
+      b.g.setAttribute('transform','translate('+b.cx.toFixed(2)+' '+b.cy.toFixed(2)+') rotate('+b.rot.toFixed(1)+') scale('+p.toFixed(3)+')');
+      var flash=1-seg(t,st+.1,st+.45);
+      b.core.setAttribute('opacity',(p*(.5+.5*flash)).toFixed(2));
+      if(i>0)links[i-1].setAttribute('opacity',(eo(seg(t,st-.06,st+.1))*.9).toFixed(2));
+    });
+    var g=t<2.9?Math.sin(Math.PI*seg(t,2.2,2.9)):.25*(1-Math.cos((t-2.9)*2.5));
+    glow.style.filter='drop-shadow(0 0 '+(5+16*g).toFixed(1)+'px rgba(232,179,57,'+(.35+.45*g).toFixed(2)+'))';
+
+    var f=Math.floor(t*22);
+    letters.forEach(function(sp2,i){
+      var tr=2.0+i*.06,ch=TEXT[i];
+      if(ch===' '){return}
+      if(t<tr-.3){sp2.style.opacity=0}
+      else if(t<tr){sp2.style.opacity=1;sp2.classList.add('ix-scr');sp2.textContent=CH[(f*7+i*13)%CH.length]}
+      else{sp2.style.opacity=1;sp2.classList.remove('ix-scr');sp2.textContent=ch}
+    });
+    var tg=eo(seg(t,2.95,3.35));tag.style.opacity=tg;tag.style.transform='translateY('+(6*(1-tg)).toFixed(1)+'px)';
+
+    var pr=seg(t,0,3.4);
+    pct.textContent=String(Math.round(pr*100)).padStart(3,'0')+'%';
+    barfill.style.transform='scaleX('+pr+')';
+
+    var so=eo(seg(t,3.45+HOLD,3.7+HOLD));
+    seam.style.transform='scaleX('+so+')';
+    seam.style.opacity=so*(1-eo(seg(t,3.85+HOLD,4.3+HOLD)));
+    var lo=eo(seg(t,3.55+HOLD,4.05+HOLD));
+    stage.style.opacity=1-lo;stage.style.transform='scale('+(1+.08*lo).toFixed(3)+')';
+    hud.style.opacity=1-eo(seg(t,3.4+HOLD,3.7+HOLD));
+    skipBtn.style.opacity=1-eo(seg(t,3.55+HOLD,4.0+HOLD));
+    var op=eio(seg(t,3.7+HOLD,4.5+HOLD));
+    pt.style.transform='translateY('+(-100*op).toFixed(2)+'%)';
+    pb.style.transform='translateY('+(100*op).toFixed(2)+'%)';
+  }
+
+  function frame(now){
+    if(!running)return;
+    var t=(now-t0)/1000;
+    if(t>=TOTAL){render(TOTAL);finish();return}
+    render(t);raf=requestAnimationFrame(frame);
+  }
+  function finish(){running=false;intro.classList.add('ix-done');document.documentElement.classList.remove('ix-on')}
+  function play(){
+    letters.forEach(function(l){l.style.opacity=0});
+    running=true;t0=performance.now();raf=requestAnimationFrame(frame);
+  }
+  function skip(){if(!running)return;t0=Math.min(t0,performance.now()-(3.6+HOLD)*1000)}
+
+  $('#ix-skip').addEventListener('click',skip);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')skip()});
+  setTimeout(function(){if(running){finish()}},14000);
+
+  if(document.documentElement.classList.contains('ix-on')){
+    try{sessionStorage.setItem('ix-seen','1')}catch(e){}
+    play();
+  }
 })();
 </script>
 </body>
